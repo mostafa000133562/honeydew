@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique
+  passwordHash String
+  displayName  String
+  role         String     @default("Accounts")
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  stockMoves   StockMovement[]
+  auditLogs    AuditLog[]
+}
+
+model Product {
+  id             String     @id @default(cuid())
+  code           String     @unique
+  name           String
+  category       String?
+  color          String?
+  size           String?
+  location       String     @default("المحل")
+  currentQty     Decimal    @default(0)
+  salePrice      Decimal    @default(0)
+  discountPct    Decimal    @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  costComponents ProductCostComponent[]
+  purchases      MaterialPurchase[]
+  sales          Sale[]
+  stockMoves     StockMovement[]
+}
+
+model ProductCostComponent {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  component   String
+  usageQty    Decimal
+  unit        String
+  unitCost    Decimal
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RawMaterial {
+  id             String     @id @default(cuid())
+  name           String
+  type           String
+  unit           String
+  currentQty     Decimal    @default(0)
+  avgUnitCost    Decimal    @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  purchases      MaterialPurchase[]
+
+  @@unique([name, type, unit])
+}
+
+model Supplier {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  phone     String?
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  purchases MaterialPurchase[]
+}
+
+model MaterialPurchase {
+  id            String      @id @default(cuid())
+  date          DateTime
+  materialId    String
+  material      RawMaterial @relation(fields: [materialId], references: [id])
+  supplierId    String
+  supplier      Supplier    @relation(fields: [supplierId], references: [id])
+  qty           Decimal
+  unitCost      Decimal
+  totalAmount   Decimal
+  paidAmount    Decimal    @default(0)
+  linkedProductId String?
+  linkedProduct Product?   @relation(fields: [linkedProductId], references: [id])
+  createdAt     DateTime   @default(now())
+}
+
+model Sale {
+  id              String   @id @default(cuid())
+  date            DateTime
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id])
+  customerName    String?
+  channel         String
+  qty             Decimal
+  unitPrice       Decimal
+  discountPct     Decimal  @default(0)
+  totalAmount     Decimal
+  collectedAmount Decimal  @default(0)
+  paymentMethod   String?
+  createdAt       DateTime @default(now())
+}
+
+model StockMovement {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  date         DateTime @default(now())
+  movementType String
+  inQty        Decimal  @default(0)
+  outQty       Decimal  @default(0)
+  balanceAfter Decimal
+  location     String?
+  source       String?
+  referenceId  String?
+  createdById  String?
+  createdBy    User?    @relation(fields: [createdById], references: [id])
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  tableName String
+  recordId  String?
+  oldValue  Json?
+  newValue  Json?
+  createdAt DateTime @default(now())
+}
